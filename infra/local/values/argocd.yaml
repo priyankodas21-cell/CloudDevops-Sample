@@ -1,0 +1,11 @@
+# Trimmed for a laptop: no SSO, notifications or ApplicationSets.
+dex: { enabled: false }
+notifications: { enabled: false }
+applicationSet: { replicas: 0 }
+configs:
+  cm:
+    timeout.reconciliation: 60s # how often Git is polled
+  params:
+    server.insecure: true # plain HTTP; only published on 127.0.0.1
+server:
+  service: { type: NodePort, nodePortHttp: 30081 }

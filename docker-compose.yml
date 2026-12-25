@@ -1,0 +1,36 @@
+# Local dev stack: Postgres + the API.
+#   docker compose up --build      # everything
+#   docker compose up -d --wait db # just the DB, for `npm test` / `npm run dev`
+# The password is a dev-only throwaway. Real secrets never go in Git (Secret Manager on GCP).
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: quickorder
+      POSTGRES_PASSWORD: devonly
+      POSTGRES_DB: quickorder
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quickorder -d quickorder"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgres://quickorder:devonly@db:5432/quickorder # "db" = service name, via Compose DNS
+      PORT: "3000"
+      LOG_LEVEL: info
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    stop_grace_period: 15s # time between SIGTERM and SIGKILL; longer than SHUTDOWN_TIMEOUT_MS
+
+volumes:
+  pgdata:

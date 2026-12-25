@@ -1,0 +1,16 @@
+node_modules/
+.env
+.env.*
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+# misc
+coverage/
+*.log
+.DS_Store
+# Built by scripts/release.sh
+dist/
+.charts/

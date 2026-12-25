@@ -1,0 +1,22 @@
+# In kind these listen on the node's loopback only, so scraping them would alert forever.
+kubeControllerManager: { enabled: false }
+kubeEtcd: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }
+prometheus:
+  service: { type: NodePort, nodePort: 30090 }
+  prometheusSpec:
+    retention: 7d # the slowest burn-rate alert looks back 3 days
+    # Pick up ServiceMonitors and rules from every namespace, not just this chart's.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources: { requests: { cpu: 100m, memory: 400Mi } }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources: { requests: { storage: 5Gi } }
+grafana:
+  service: { type: NodePort, nodePort: 30300 }
+  sidecar:
+    dashboards: { searchNamespace: ALL }

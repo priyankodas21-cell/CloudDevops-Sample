@@ -1,0 +1,17 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: quickorder
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.grpc.v1.cri".registry]
+      config_path = "/etc/containerd/certs.d"
+nodes:
+  - role: control-plane
+    extraMounts:
+      - { hostPath: ./certs.d, containerPath: /etc/containerd/certs.d, readOnly: true }
+    # Bound to 127.0.0.1: reachable from this laptop only.
+    extraPortMappings:
+      - { containerPort: 30080, hostPort: 8080, listenAddress: 127.0.0.1 } # orders API
+      - { containerPort: 30081, hostPort: 8081, listenAddress: 127.0.0.1 } # Argo CD
+      - { containerPort: 30300, hostPort: 3001, listenAddress: 127.0.0.1 } # Grafana
+      - { containerPort: 30090, hostPort: 9090, listenAddress: 127.0.0.1 } # Prometheus

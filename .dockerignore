@@ -1,0 +1,15 @@
+node_modules
+npm-debug.log
+.git
+.github
+test
+coverage
+infra
+docs
+setup
+*.md
+.env
+.env.*
+policy
+scripts
+dist

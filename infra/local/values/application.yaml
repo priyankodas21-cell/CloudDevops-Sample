@@ -1,0 +1,16 @@
+applications:
+  quickorder:
+    namespace: argocd
+    project: default
+    source:
+      repoURL: git://quickorder-git/quickorder-config.git # later: the GitHub repo URL
+      targetRevision: main
+      path: apps/quickorder
+    destination:
+      server: https://kubernetes.default.svc
+      namespace: quickorder
+    syncPolicy:
+      automated: { prune: true, selfHeal: true }
+      retry:
+        limit: 5
+        backoff: { duration: 5s, factor: 2, maxDuration: 1m }

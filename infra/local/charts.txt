@@ -1,0 +1,5 @@
+# sha256  URL   (from each chart repo's index.yaml)
+7968492da54e6185dfcdb87d51b15cea29b8a07025e263111d20bc77a2e5fb43  https://github.com/argoproj/argo-helm/releases/download/argo-cd-10.20.14/argo-cd-10.20.14.tgz
+c2ecb4bddb325e45ca4881b47c2eb09a2ce9654cc616e5a43c99b85c89f46575  https://github.com/argoproj/argo-helm/releases/download/argocd-apps-2.0.10/argocd-apps-2.0.10.tgz
+bfccca7d1a031afa5ca10933b8b27977354867b120fb9f7833ec4bce0a4d7ead  https://github.com/prometheus-community/helm-charts/releases/download/kube-prometheus-stack-96.9.5/kube-prometheus-stack-96.9.5.tgz
+c2ca1185c01e6e7f53dd1b7d131f0c9b3fa50e003ed068b784563a1b5a3422a1  https://github.com/kubernetes-sigs/metrics-server/releases/download/metrics-server-helm-chart-3.14.0/metrics-server-3.14.0.tgz
