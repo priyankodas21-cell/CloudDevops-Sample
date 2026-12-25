@@ -46,7 +46,7 @@ Dockerfile                 Day 2 simple image; Day 3 hardens it
 ```bash
 cd ~/code/quickorder
 npm run db:up            # Postgres only, waits until healthy
-npm test                 # 41 tests: unit + integration
+npm test                 # 46 tests: unit + integration (1 more needs Pub/Sub and is skipped)
 docker compose up -d --build --wait     # the whole stack
 ```
 

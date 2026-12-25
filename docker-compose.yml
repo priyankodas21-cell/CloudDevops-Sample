@@ -1,4 +1,4 @@
-# Local dev stack: Postgres + the API.
+# Local dev stack: Postgres, the API, the Pub/Sub emulator and the worker.
 #   docker compose up --build      # everything
 #   docker compose up -d --wait db # just the DB, for `npm test` / `npm run dev`
 # The password is a dev-only throwaway. Real secrets never go in Git (Secret Manager on GCP).
@@ -31,6 +31,35 @@ services:
       db:
         condition: service_healthy
     stop_grace_period: 15s # time between SIGTERM and SIGKILL; longer than SHUTDOWN_TIMEOUT_MS
+
+  # Google's Pub/Sub emulator. Keeps messages in memory only: a restart empties it.
+  pubsub:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators@sha256:a3c59aaecf004bc3f1d17fa32e2603480b443357886350aed6a7089ee9a6f836
+    command: gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=quickorder-local
+    init: true # forwards SIGTERM, so it stops quickly
+    ports:
+      - "127.0.0.1:8085:8085"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8085"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Same image as the API, different command.
+  worker:
+    build: .
+    command: ["src/worker.js"]
+    environment:
+      DATABASE_URL: postgres://quickorder:devonly@db:5432/quickorder
+      PUBSUB_EMULATOR_HOST: pubsub:8085
+      LOG_LEVEL: info
+    depends_on:
+      db:
+        condition: service_healthy
+      pubsub:
+        condition: service_healthy
+    restart: on-failure
+    stop_grace_period: 15s
 
 volumes:
   pgdata:

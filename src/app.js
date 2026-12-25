@@ -3,17 +3,10 @@ import pinoHttp from 'pino-http';
 import { randomUUID } from 'node:crypto';
 import { isValidIdempotencyKey, validateOrder, requestHash } from './orders/validate.js';
 import { createOrder, getOrder } from './orders/repository.js';
+import { withTimeout } from './timeout.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const READINESS_DB_TIMEOUT_MS = 1_000;
-
-function withTimeout(promise, ms) {
-  let timer;
-  const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`timed out after ${ms} ms`)), ms);
-  });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
-}
 
 // The app is built from injected dependencies (pool, logger, readiness state), so tests
 // can pass a fake pool or a real one without starting a server.

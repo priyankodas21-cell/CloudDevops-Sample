@@ -14,12 +14,23 @@ function toOrder(row) {
 // Idempotent create. Two concurrent requests with the same key both run this INSERT;
 // Postgres makes the second one wait for the first, then DO NOTHING. The follow-up
 // SELECT then returns the order the first request created.
+//
+// The same statement saves an order.created event in the outbox, so an order and its event
+// are stored together or not at all. A retry inserts no order, and therefore no event.
 export async function createOrder(pool, { idempotencyKey, requestHash, order }) {
   const inserted = await pool.query(
-    `INSERT INTO orders (idempotency_key, request_hash, customer_id, items, total_cents)
-     VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (idempotency_key) DO NOTHING
-     RETURNING ${COLUMNS}`,
+    `WITH new_order AS (
+       INSERT INTO orders (idempotency_key, request_hash, customer_id, items, total_cents)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (idempotency_key) DO NOTHING
+       RETURNING ${COLUMNS}
+     ), new_event AS (
+       INSERT INTO outbox (type, payload)
+       SELECT 'order.created',
+              jsonb_build_object('orderId', id, 'customerId', customer_id, 'totalCents', total_cents)
+       FROM new_order
+     )
+     SELECT ${COLUMNS} FROM new_order`,
     // JSON.stringify matters: pg would turn a JS array into a Postgres ARRAY, not jsonb.
     [idempotencyKey, requestHash, order.customerId, JSON.stringify(order.items), order.totalCents],
   );

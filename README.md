@@ -33,6 +33,17 @@ Run these inside WSL, from `~/code/quickorder`. Docker Desktop must be running.
 
 Roll back: in `~/code/quickorder-config`, `git revert <release commit> && git push`.
 
+## Events
+
+Saving an order also saves an `order.created` event in the `outbox` table. `src/worker.js` publishes
+those events to Pub/Sub, receives them, and handles each one once, even if Pub/Sub delivers it twice.
+This runs in Compose only (with Google's emulator); the kind cluster has no worker yet.
+
+```
+docker compose up -d --build --wait        # API, Postgres, Pub/Sub emulator, worker
+npm run pubsub:up && npm run test:pubsub   # test the worker against the emulator
+```
+
 ## Where things are
 
 | Path | Contents |

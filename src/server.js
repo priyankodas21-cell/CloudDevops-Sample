@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { loadConfig } from './config.js';
 import { createLogger } from './logger.js';
-import { createPool, migrate } from './db.js';
+import { createPool, migrateWithRetry } from './db.js';
 import { createApp } from './app.js';
 import { createMetrics, createMetricsServer } from './metrics.js';
 
@@ -10,22 +10,7 @@ const logger = createLogger(config.logLevel);
 const pool = createPool(config.databaseUrl, logger);
 const readiness = { shuttingDown: false };
 
-// The DB may start after us (Kubernetes gives no ordering guarantee), so retry briefly.
-async function migrateWithRetry(attempts = 15, delayMs = 2_000) {
-  for (let i = 1; i <= attempts; i++) {
-    try {
-      await migrate(pool);
-      logger.info('database migrated');
-      return;
-    } catch (err) {
-      if (i === attempts) throw err;
-      logger.warn({ err: err.message, attempt: i }, 'database not ready, retrying');
-      await sleep(delayMs);
-    }
-  }
-}
-
-await migrateWithRetry();
+await migrateWithRetry(pool, logger);
 
 const metrics = createMetrics({ defaultMetrics: true });
 createMetricsServer(metrics.registry).listen(config.metricsPort);

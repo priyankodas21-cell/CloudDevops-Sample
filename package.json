@@ -14,9 +14,12 @@
     "db:up": "docker compose up -d --wait db",
     "test": "vitest run",
     "test:unit": "vitest run test/unit",
-    "test:integration": "vitest run test/integration"
+    "test:integration": "vitest run test/integration",
+    "pubsub:up": "docker compose up -d --wait db pubsub",
+    "test:pubsub": "PUBSUB_EMULATOR_HOST=localhost:8085 vitest run test/integration/pubsub.test.js"
   },
   "dependencies": {
+    "@google-cloud/pubsub": "^6.5.2",
     "express": "^5.3.0",
     "pg": "^8.23.1",
     "pino": "^10.4.0",

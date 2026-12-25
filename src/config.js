@@ -10,5 +10,9 @@ export function loadConfig(env = process.env) {
     // shutdownTimeoutMs, which limits the whole shutdown including this delay.
     shutdownDelayMs: Number(env.SHUTDOWN_DELAY_MS ?? 5_000),
     shutdownTimeoutMs: Number(env.SHUTDOWN_TIMEOUT_MS ?? 10_000),
+    // Used by the worker only.
+    pubsubProjectId: env.PUBSUB_PROJECT_ID ?? 'quickorder-local',
+    pubsubTopic: env.PUBSUB_TOPIC ?? 'orders',
+    pubsubSubscription: env.PUBSUB_SUBSCRIPTION ?? 'orders-worker',
   };
 }
