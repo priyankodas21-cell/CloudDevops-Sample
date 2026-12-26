@@ -1,0 +1,18 @@
+# Opens PRs for outdated or vulnerable dependencies. They must pass the same gates as any PR.
+# It also updates the pinned action SHAs and base image digests, so pinning doesn't mean going stale.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+    ignore:
+      # Node's major version changes by hand, together with .nvmrc and package.json.
+      - { dependency-name: node, update-types: ["version-update:semver-major"] }

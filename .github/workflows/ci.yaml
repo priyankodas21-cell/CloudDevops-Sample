@@ -1,4 +1,5 @@
 # PR: gates only. Push to main: the same gates, then build once, scan, push, SBOM, keyless sign.
+# While the repo is private, nothing is published: main stops after the scan too.
 # Actions are pinned by commit SHA because tags can be moved.
 name: ci
 on:
@@ -14,9 +15,22 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  TRIVY_IMAGE: aquasec/trivy:0.76.2
+  # Scanner images are pinned by digest, for the same reason.
+  TRIVY_IMAGE: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+  GITLEAKS_IMAGE: zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+  HADOLINT_IMAGE: hadolint/hadolint:v2.17.0@sha256:fcfb13bca1f605f3eb57d6afe57feb3451d1d4cbdfee1d3bdeeb3e7275b0f569
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -33,6 +47,50 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc }
+      - run: npm audit --audit-level=high # reads package-lock.json, so no install needed
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 } # full history: a key deleted in a later commit is still leaked
+      - run: docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS_IMAGE" git /repo --redact --verbose --no-banner
+
+  dockerfile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Best practices (hadolint)
+        run: docker run --rm -i "$HADOLINT_IMAGE" < Dockerfile
+      - name: Misconfigurations (Trivy)
+        run: |
+          docker run --rm -v "$PWD/Dockerfile:/scan/Dockerfile:ro" "$TRIVY_IMAGE" config \
+            --severity HIGH,CRITICAL --exit-code 1 /scan
+
+  # SAST: looks for vulnerable patterns in our own code. Free on public repos only, so it is
+  # skipped while the repo is private. Findings appear on the PR and in the Security tab.
+  codeql:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # upload the findings
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with: { languages: javascript-typescript, build-mode: none }
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+
   terraform:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -44,13 +102,19 @@ jobs:
       - run: terraform -chdir=infra/local validate
 
   image:
-    needs: [test, terraform]
+    needs: [lint, test, dependencies, secrets, dockerfile, codeql, terraform]
+    # A skipped codeql (private repo) is fine; a failed or cancelled gate is not.
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
       packages: write # push to GHCR
       id-token: write # keyless signing: a short-lived OIDC identity instead of a stored key
+    env:
+      # Keyless signing writes the repo name and commit to a public, permanent log (Rekor),
+      # so a private repo must not reach it.
+      PUBLISH: ${{ github.event_name == 'push' && !github.event.repository.private }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build
@@ -63,22 +127,22 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image \
             --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE:$GITHUB_SHA"
 
-      # Below: main only. This pushes the exact image that was just scanned.
+      # Below: main of a public repo only. This pushes the exact image that was just scanned.
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        if: github.event_name == 'push'
+        if: env.PUBLISH == 'true'
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ github.token }}" }
       - name: Push
-        if: github.event_name == 'push'
+        if: env.PUBLISH == 'true'
         run: |
           docker push "$IMAGE:$GITHUB_SHA"
           DIGEST=$(docker buildx imagetools inspect "$IMAGE:$GITHUB_SHA" --format '{{.Manifest.Digest}}')
           echo "REF=$IMAGE@$DIGEST" >> "$GITHUB_ENV"
       - uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
-        if: github.event_name == 'push'
+        if: env.PUBLISH == 'true'
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-        if: github.event_name == 'push'
+        if: env.PUBLISH == 'true'
       - name: SBOM and keyless signature
-        if: github.event_name == 'push'
+        if: env.PUBLISH == 'true'
         run: |
           syft scan "registry:$REF" -o spdx-json=sbom.spdx.json
           cosign sign --yes "$REF"

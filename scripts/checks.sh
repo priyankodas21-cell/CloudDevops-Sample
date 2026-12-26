@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The PR gates, run locally: tests, policy, SLO rule tests, Terraform. Nothing is deployed.
+# Most of the PR gates, run locally: lint, tests, policy, SLO rule tests, Terraform. Nothing is deployed.
 . "$(dirname "$0")/env.sh"
 cd "$ROOT"
 LOGS=$(mktemp -d)
@@ -12,9 +12,9 @@ app_tests() { # throwaway in-memory Postgres on a random port, so your dev datab
   local port; port=$(docker port "$DB" 5432 | head -1 | sed 's/.*://')
   # Over TCP: during first-time init Postgres only listens on its Unix socket.
   for _ in $(seq 60); do docker exec "$DB" pg_isready -q -h 127.0.0.1 -U quickorder && break; sleep 0.5; done
-  [ -d node_modules ] || npm ci
   DATABASE_URL="postgres://quickorder:devonly@127.0.0.1:$port/quickorder" npm test
 }
+lint() { npm run lint; }
 manifests() {
   kubectl kustomize "$CONFIG_REPO/apps/quickorder" > "$LOGS/rendered.yaml"
   [ -s "$LOGS/rendered.yaml" ] || { echo "nothing rendered"; return 1; } # conftest passes on empty input
@@ -38,8 +38,9 @@ terraform_checks() {
   tflint --chdir=infra/local
 }
 
+[ -d node_modules/eslint ] || npm ci # once, before the jobs start: two of them need it
 declare -A pids
-for job in app_tests manifests slo_rules terraform_checks; do
+for job in lint app_tests manifests slo_rules terraform_checks; do
   (set -e; $job) >"$LOGS/$job.log" 2>&1 </dev/null & pids[$job]=$!
 done
 failed=0

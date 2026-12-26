@@ -16,7 +16,7 @@ beforeAll(async () => {
   try {
     await pool.query('SELECT 1');
   } catch (err) {
-    throw new Error(`Integration tests need Postgres. Start it with: npm run db:up\n(${err.message})`);
+    throw new Error(`Integration tests need Postgres. Start it with: npm run db:up\n(${err.message})`, { cause: err });
   }
   await migrate(pool);
   app = createApp({ pool, logger });
