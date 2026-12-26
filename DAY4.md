@@ -6,7 +6,7 @@
 
 - **Quality gate:** an automatic check that must pass before code can merge. CI only *reports* a failure. Branch protection is what turns it into a block.
 - **Why pin actions by commit SHA:** a tag such as `v7` can be moved to different code, and that code runs with your workflow's token and secrets. A commit SHA always means the same code. Dependabot keeps the SHAs current.
-- **Why `GITHUB_TOKEN` is read-only by default:** every step can use it, including a compromised dependency. With `contents: read`, stolen access can't push code. A job that needs more asks for it itself, as `codeql` and `image` do.
+- **Why `GITHUB_TOKEN` is read-only by default:** every step can use it, including a compromised dependency. With `contents: read`, stolen access can't push code. A job that needs more asks for it itself, as `codeql` does.
 
 ## The gates (`.github/workflows/ci.yaml`)
 
@@ -23,7 +23,9 @@
 
 ## Turn it on in GitHub (once)
 
-Rulesets on a private repo need a paid plan, and CodeQL needs a public repo or a paid licence. On a free account, the repo must be public for this day to work fully.
+Rulesets and CodeQL are free because this repo is public. Don't also turn on CodeQL's "default setup" in the settings: it conflicts with the `codeql` job.
+
+Once the ruleset is on, nobody can push straight to `main`, including you. Every change needs a short-lived branch and a PR.
 
 1. Push this work on a branch, open a PR, and let the checks run. GitHub only suggests checks it has already seen.
 2. **Settings > Rules > Rulesets > New branch ruleset**

@@ -52,10 +52,11 @@ npm run pubsub:up && npm run test:pubsub   # test the worker against the emulato
 | `docs/` | Architecture decisions (`adr/`) and the draft SLOs (`slo.md`) |
 | `infra/local/` | kind config and Terraform (Docker, Kubernetes and Helm providers) |
 | `policy/` | Rules every manifest must pass (conftest) |
-| `.github/workflows/ci.yaml` | The same pipeline for GitHub Actions |
+| `.github/workflows/ci.yaml` | The PR gates on GitHub Actions |
+| `.github/workflows/release.yml` | The release on merge to `main`: build, scan, push, SBOM, keyless sign, verify |
 | `~/code/quickorder-config` | Separate repo: what should be running in the cluster |
 
-## Local stand-ins, until this is on GitHub
+## Local stand-ins the cluster still uses
 
 | Now | Later |
 |---|---|
