@@ -52,8 +52,10 @@ npm run pubsub:up && npm run test:pubsub   # test the worker against the emulato
 | `docs/` | Architecture decisions (`adr/`) and the draft SLOs (`slo.md`) |
 | `infra/local/` | kind config and Terraform (Docker, Kubernetes and Helm providers) |
 | `infra/docker/` | A small separate Terraform stack: network, Postgres module and the API from GHCR (see `DAY6.md`) |
-| `policy/` | Rules every manifest must pass (conftest) |
+| `infra/gcp/` | The GCP design in Terraform. Checked in CI, **not deployed** (see `DAY7.md`) |
+| `policy/` | Rules (conftest): `workloads.rego` for the manifests, `terraform.rego` for `infra/gcp` |
 | `.github/workflows/ci.yaml` | The PR gates on GitHub Actions |
+| `.github/workflows/infra.yml` | Checks `infra/gcp` without a cloud account |
 | `.github/workflows/release.yml` | The release on merge to `main`: build, scan, push, SBOM, keyless sign, verify |
 | `~/code/quickorder-config` | Separate repo: what should be running in the cluster |
 

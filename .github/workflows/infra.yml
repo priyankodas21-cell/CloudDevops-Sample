@@ -1,0 +1,40 @@
+# Checks the GCP Terraform without credentials: nothing here can reach a cloud account.
+# No `paths:` filter: a required check that never starts would block the PR forever.
+name: infra
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TFLINT_IMAGE: ghcr.io/terraform-linters/tflint:v0.66.0@sha256:65b9944a9274c4989492c1d79998c2801664bf8a55fddb4bd3a9e6d73a006ddc
+  CONFTEST_IMAGE: openpolicyagent/conftest:v0.71.1@sha256:0e77cdf7c1fcde035f3c579e4aaa6664ee2a8be5777eaa9af9f520cdd02280c0
+  CHECKOV_IMAGE: bridgecrew/checkov:3.4.17@sha256:e6693189bfe0a4ca39886193f7161f25a9cf20c11e23774452bbf7e5d8597f24
+
+jobs:
+  gcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Policy tests (do the rules themselves work?)
+        run: docker run --rm -v "$PWD:/project:ro" "$CONFTEST_IMAGE" verify --policy policy
+      - name: Policy (no owner or editor, no 0.0.0.0/0, labels required)
+        run: |
+          find infra/gcp -name '*.tf' -print0 |
+            xargs -0 docker run --rm -v "$PWD:/project:ro" "$CONFTEST_IMAGE" \
+              test --parser hcl2 --policy policy --namespace terraform
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+      - run: terraform -chdir=infra/gcp init -backend=false -input=false
+      - run: terraform -chdir=infra/gcp validate
+      - name: TFLint
+        run: docker run --rm -v "$PWD/infra/gcp:/data:ro" "$TFLINT_IMAGE" --recursive
+      - name: Checkov
+        run: docker run --rm -v "$PWD/infra/gcp:/tf:ro" "$CHECKOV_IMAGE" -d /tf --framework terraform --compact --quiet

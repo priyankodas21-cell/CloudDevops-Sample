@@ -15,6 +15,15 @@ app_tests() { # throwaway in-memory Postgres on a random port, so your dev datab
   DATABASE_URL="postgres://quickorder:devonly@127.0.0.1:$port/quickorder" npm test
 }
 lint() { npm run lint; }
+gcp() { # the same checks as infra.yml; needs no cloud account
+  [ -d infra/gcp/.terraform ] || terraform -chdir=infra/gcp init -backend=false -input=false
+  terraform -chdir=infra/gcp validate
+  tflint --chdir=infra/gcp --recursive
+  conftest verify --policy policy
+  find infra/gcp -name '*.tf' -not -path '*/.terraform/*' -print0 |
+    xargs -0 conftest test --parser hcl2 --policy policy --namespace terraform
+  checkov -d infra/gcp --framework terraform --compact --quiet
+}
 manifests() {
   kubectl kustomize "$CONFIG_REPO/apps/quickorder" > "$LOGS/rendered.yaml"
   [ -s "$LOGS/rendered.yaml" ] || { echo "nothing rendered"; return 1; } # conftest passes on empty input
@@ -43,7 +52,7 @@ terraform_checks() {
 
 [ -d node_modules/eslint ] || npm ci # once, before the jobs start: two of them need it
 declare -A pids
-for job in lint app_tests manifests slo_rules terraform_checks; do
+for job in lint app_tests manifests slo_rules terraform_checks gcp; do
   (set -e; $job) >"$LOGS/$job.log" 2>&1 </dev/null & pids[$job]=$!
 done
 failed=0
