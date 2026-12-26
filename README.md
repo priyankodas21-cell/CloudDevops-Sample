@@ -51,6 +51,7 @@ npm run pubsub:up && npm run test:pubsub   # test the worker against the emulato
 | `src/`, `test/`, `migrations/` | The API |
 | `docs/` | Architecture decisions (`adr/`) and the draft SLOs (`slo.md`) |
 | `infra/local/` | kind config and Terraform (Docker, Kubernetes and Helm providers) |
+| `infra/docker/` | A small separate Terraform stack: network, Postgres module and the API from GHCR (see `DAY6.md`) |
 | `policy/` | Rules every manifest must pass (conftest) |
 | `.github/workflows/ci.yaml` | The PR gates on GitHub Actions |
 | `.github/workflows/release.yml` | The release on merge to `main`: build, scan, push, SBOM, keyless sign, verify |

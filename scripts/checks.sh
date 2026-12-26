@@ -32,10 +32,13 @@ yaml.safe_dump(rule["spec"], sys.stdout)' > "$LOGS/slo/rules.yaml"
     -c 'mkdir /tmp/t && cd /tmp/t && tar -x && promtool check rules rules.yaml && promtool test rules slo_test.yaml'
 }
 terraform_checks() {
-  terraform -chdir=infra/local fmt -check
-  [ -d infra/local/.terraform ] || terraform -chdir=infra/local init -backend=false -input=false
-  terraform -chdir=infra/local validate
-  tflint --chdir=infra/local
+  terraform fmt -check -recursive infra
+  local dir
+  for dir in infra/local infra/docker; do
+    [ -d "$dir/.terraform" ] || terraform -chdir="$dir" init -backend=false -input=false
+    terraform -chdir="$dir" validate
+    tflint --chdir="$dir"
+  done
 }
 
 [ -d node_modules/eslint ] || npm ci # once, before the jobs start: two of them need it
