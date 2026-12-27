@@ -31,6 +31,8 @@ jobs:
           find infra/gcp -name '*.tf' -print0 |
             xargs -0 docker run --rm -v "$PWD:/project:ro" "$CONFTEST_IMAGE" \
               test --parser hcl2 --policy policy --namespace terraform
+      - name: Policy for the practice Kubernetes manifests
+        run: docker run --rm -v "$PWD:/project:ro" "$CONFTEST_IMAGE" test --policy policy k8s
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
       - run: terraform -chdir=infra/gcp init -backend=false -input=false
       - run: terraform -chdir=infra/gcp validate

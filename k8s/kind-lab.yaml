@@ -1,0 +1,13 @@
+# A practice cluster, separate from the main one (infra/local). Safe to delete at any time.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: quickorder-lab
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - { containerPort: 30080, hostPort: 8090, listenAddress: 127.0.0.1 } # the API
+  # Two workers in pretend zones. In a real cloud, a zone is a separate data centre.
+  - role: worker
+    labels: { topology.kubernetes.io/zone: a }
+  - role: worker
+    labels: { topology.kubernetes.io/zone: b }

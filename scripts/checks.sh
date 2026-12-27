@@ -27,7 +27,7 @@ gcp() { # the same checks as infra.yml; needs no cloud account
 manifests() {
   kubectl kustomize "$CONFIG_REPO/apps/quickorder" > "$LOGS/rendered.yaml"
   [ -s "$LOGS/rendered.yaml" ] || { echo "nothing rendered"; return 1; } # conftest passes on empty input
-  conftest test --policy policy "$LOGS/rendered.yaml"
+  conftest test --policy policy "$LOGS/rendered.yaml" k8s/*.yaml
 }
 slo_rules() {
   mkdir "$LOGS/slo"
